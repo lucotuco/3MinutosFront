@@ -36,6 +36,8 @@ import { CustomAlertModal } from "@/components/CustomAlertModal";
 import * as Notifications from "expo-notifications";
 import { PushSoftPrompt } from "@/components/PushNotiPrompt";
 import { VotosPrompt } from "@/components/VotosPrompt";
+import { CaraEncuesta, EncuestaSemanal } from "@/components/EncuestaSemanal";
+import { chequearEncuesta, marcarEncuestaHecha } from "@/services/encuesta";
 import { registerForPushNotificationsAsync } from "@/services/notifications";
 import * as Network from "expo-network";
 import appLogo from "../../assets/images/icon.png";
@@ -308,6 +310,8 @@ export default function DigestScreen() {
   const [showTutorial, setShowTutorial] = useState(false);
   const [showPushPrompt, setShowPushPrompt] = useState(false);
   const [showVotosPrompt, setShowVotosPrompt] = useState(false);
+  const [showEncuesta, setShowEncuesta] = useState(false);
+  const encuestaChequeadaRef = useRef(false);
 
   const [alertConfig, setAlertConfig] = useState<{
       visible: boolean;
@@ -482,6 +486,38 @@ export default function DigestScreen() {
       checkVotosPrompt();
     }
   }, [isLoading, data, showPushPrompt]);
+
+  /**
+   * Encuesta semanal al final del resumen. Se decide una sola vez por apertura de la pantalla y solo con noticias en
+   * pantalla; la frecuencia (a partir del 3er día, después cada 7) vive en services/encuesta.ts.
+   */
+  useEffect(() => {
+    if (encuestaChequeadaRef.current) return;
+    if (isLoading || !data?.digest?.items?.length) return;
+    encuestaChequeadaRef.current = true;
+
+    chequearEncuesta().then((mostrar) => {
+      if (!mostrar) return;
+      setShowEncuesta(true);
+      posthog?.capture("encuesta_mostrada");
+    });
+  }, [isLoading, data, posthog]);
+
+  const enviarEncuesta = useCallback(
+    async (cara: CaraEncuesta, comentario: string) => {
+      if (!userId) return;
+      await api.sendFeedback(userId, { rating: cara, comment: comentario });
+      await marcarEncuestaHecha();
+      posthog?.capture("encuesta_respondida", { cara, con_comentario: comentario.length > 0 });
+    },
+    [userId, posthog]
+  );
+
+  const cerrarEncuesta = useCallback(() => {
+    setShowEncuesta(false);
+    marcarEncuestaHecha();
+    posthog?.capture("encuesta_cerrada");
+  }, [posthog]);
 
   const closeVotosPrompt = async () => {
     setShowVotosPrompt(false);
@@ -981,6 +1017,10 @@ export default function DigestScreen() {
                 </View>
 
               </View>
+
+              {showEncuesta && (
+                <EncuestaSemanal onEnviar={enviarEncuesta} onCerrar={cerrarEncuesta} />
+              )}
 
             </>
           )}

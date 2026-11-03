@@ -478,6 +478,23 @@ export const api = {
     );
   },
 
+  /**
+   * La encuesta semanal: una cara de 1 a 3 y un comentario opcional. Las notas que el usuario tenía en el digest
+   * las agrega el backend desde la corrida guardada; acá se manda solo la respuesta.
+   */
+  async sendFeedback(
+    userId: string,
+    payload: { rating: 1 | 2 | 3; comment?: string }
+  ): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>(`/users/${userId}/feedback`, {
+      method: "POST",
+      body: JSON.stringify({
+        rating: payload.rating,
+        comment: payload.comment?.trim() || "",
+      }),
+    });
+  },
+
   /** Los votos ya emitidos, para pintar los pulgares al abrir el digest. */
   async getArticleVotes(userId: string): Promise<ArticleVote[]> {
     const raw = await request<{ items?: any[] }>(`/users/${userId}/digest/votes`);
