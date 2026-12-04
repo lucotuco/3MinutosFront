@@ -5,11 +5,11 @@ import {
   Inter_700Bold,
   useFonts,
 } from "@expo-google-fonts/inter";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
-import { ActivityIndicator, View, Text, Image } from "react-native";
+import { ActivityIndicator, AppState, View, Text, Image } from "react-native";
 import appLogo from "../assets/images/icon.png";
 import { PostHogProvider } from 'posthog-react-native';
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -23,6 +23,14 @@ const posthogConfig = {
   host: 'https://app.posthog.com',
 };
 SplashScreen.preventAutoHideAsync();
+
+// React Query no sabe solo cuándo la app vuelve al frente en React Native: sin esto, al retomar la app desde segundo
+// plano se seguía viendo el digest de la última vez que se abrió en frío (y la encuesta semanal nunca se volvía a
+// evaluar). Con esto, al volver al frente se refrescan las consultas vencidas (el digest vence a los 5 minutos).
+focusManager.setEventListener((handleFocus) => {
+  const subscription = AppState.addEventListener("change", (state) => handleFocus(state === "active"));
+  return () => subscription.remove();
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {
