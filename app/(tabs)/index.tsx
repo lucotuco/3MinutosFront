@@ -311,7 +311,8 @@ export default function DigestScreen() {
   const [showPushPrompt, setShowPushPrompt] = useState(false);
   const [showVotosPrompt, setShowVotosPrompt] = useState(false);
   const [showEncuesta, setShowEncuesta] = useState(false);
-  const encuestaChequeadaRef = useRef(false);
+  // Qué digest ya se usó para decidir la encuesta: se vuelve a decidir cuando llega otro (otro día).
+  const encuestaChequeadaRef = useRef<string | null>(null);
 
   const [alertConfig, setAlertConfig] = useState<{
       visible: boolean;
@@ -492,9 +493,13 @@ export default function DigestScreen() {
    * pantalla; la frecuencia (a partir del 3er día, después cada 7) vive en services/encuesta.ts.
    */
   useEffect(() => {
-    if (encuestaChequeadaRef.current) return;
     if (isLoading || !data?.digest?.items?.length) return;
-    encuestaChequeadaRef.current = true;
+    // Antes se decidía UNA vez por montaje de la pantalla. La pantalla de inicio queda montada mientras la app vive
+    // en segundo plano (días, en iOS), así que la encuesta se evaluaba en el primer arranque (día 0: no toca) y no se
+    // volvía a mirar nunca. Ahora se decide una vez por digest: al llegar el de otro día, se vuelve a evaluar.
+    const clave = data.digest.items.map((item) => item.articleId || item.url || "").join("|");
+    if (encuestaChequeadaRef.current === clave) return;
+    encuestaChequeadaRef.current = clave;
 
     chequearEncuesta().then((mostrar) => {
       if (!mostrar) return;
@@ -973,6 +978,11 @@ export default function DigestScreen() {
                 />
               ))}
 
+              {/* Encuesta semanal: justo debajo de las noticias (al final de todo casi nadie llegaba a verla). */}
+              {showEncuesta && (
+                <EncuestaSemanal onEnviar={enviarEncuesta} onCerrar={cerrarEncuesta} />
+              )}
+
               {/* 🎧 MÓDULO UNIFICADO: AUDIO + EFEMÉRIDE */}
               <View style={[s.unifiedCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
 
@@ -1018,9 +1028,6 @@ export default function DigestScreen() {
 
               </View>
 
-              {showEncuesta && (
-                <EncuestaSemanal onEnviar={enviarEncuesta} onCerrar={cerrarEncuesta} />
-              )}
 
             </>
           )}
