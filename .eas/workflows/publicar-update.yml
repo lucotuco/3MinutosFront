@@ -1,0 +1,15 @@
+# Publica un update OTA (canal production) cada vez que se mergea a main.
+# Lo corre Expo en sus servidores (EAS Workflows): no hace falta la compu ni un token.
+# El .env del repo trae EXPO_PUBLIC_API_URL, así que el update apunta al mismo backend que las builds.
+name: Publicar update
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  publicar:
+    name: Publicar update en production
+    type: update
+    params:
+      channel: production
